@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::Args;
 
 use crate::utils::wanted_names;
-use crate::utils::{ModuleScriptsOptions, current_dir, error, run_module_scripts};
+use crate::utils::{ModuleScriptsOptions, ask_confirm, current_dir, error, run_module_scripts};
 
 #[derive(Args, Debug)]
 pub struct MigrationUpArgs {
@@ -19,7 +19,8 @@ pub struct MigrationUpArgs {
     #[arg(long)]
     pub packages: Option<String>,
 
-    /// Drop the database before applying the first module's migrations.
+    /// Drop the entire database, after confirmation, before migrating. A
+    /// selection narrows what is migrated again, never what is dropped.
     #[arg(long, default_value_t = false)]
     pub drop: bool,
 
@@ -42,18 +43,33 @@ pub fn run(args: &MigrationUpArgs) {
     }
 }
 
+/// Ask before dropping the database, spelling out that a selection does not
+/// narrow the drop. Anything but an explicit yes — including having no
+/// terminal to ask on — is a no.
+fn confirm_drop(modules: &[String]) -> bool {
+    let scope = if modules.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " Every module loses its tables, but only {} will be migrated again.",
+            modules.join(", ")
+        )
+    };
+
+    ask_confirm(
+        &format!("Drop the entire database? All its data will be lost.{scope}"),
+        false,
+    )
+}
+
 /// Apply every module's migrations and print the report, returning whether
 /// the run succeeded.
 pub fn execute(args: &MigrationUpArgs) -> bool {
     let modules = wanted_names(args.modules.as_deref(), args.packages.as_deref());
 
-    // `--drop` drops the schema every module shares, so a selection would
-    // take the tables of the modules it left out with it and re-apply only
-    // the ones it named — leaving their cached "already applied" markers
-    // describing a database that no longer has them.
-    if args.drop && !modules.is_empty() {
+    if args.drop && !confirm_drop(&modules) {
         error(
-            "--drop drops the whole database, so it cannot be narrowed to --modules/--packages — run it without a selection, or drop the selection",
+            "Database not dropped and no migration run — --drop has to be confirmed in an interactive terminal",
         );
         return false;
     }
@@ -75,6 +91,7 @@ pub fn execute(args: &MigrationUpArgs) -> bool {
             clean: "Every module is up to date",
             cache_dir: "var/cache/migrations",
             drop: args.drop,
+            drop_is_global: true,
             env: None,
             version: None,
             modules,

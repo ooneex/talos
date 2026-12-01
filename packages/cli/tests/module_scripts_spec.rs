@@ -6,8 +6,13 @@
 //! read back exactly what the command passed along.
 
 use std::fs;
+#[cfg(unix)]
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+
+#[cfg(unix)]
+use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
 fn write(path: &Path, content: &str) {
     fs::create_dir_all(path.parent().expect("a parent")).expect("create parent");
@@ -57,6 +62,57 @@ fn talos(root: &Path, args: &[&str]) -> Output {
         .expect("the talos binary should run")
 }
 
+/// Runs the binary on a pseudo-terminal, where it can prompt, and answers the
+/// confirmation with `answer` once it shows up. Returns whether the run
+/// succeeded and everything the terminal showed.
+#[cfg(unix)]
+fn talos_answering(root: &Path, args: &[&str], answer: &str) -> (bool, String) {
+    let pair = native_pty_system()
+        .openpty(PtySize {
+            rows: 24,
+            cols: 400,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .expect("open a pseudo-terminal");
+
+    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_talos"));
+    command.args(args);
+    command.arg(format!("--cwd={}", root.display()));
+    command.env("NO_COLOR", "1");
+    command.env("TERM", "xterm");
+
+    let mut child = pair
+        .slave
+        .spawn_command(command)
+        .expect("the talos binary should run");
+    // The reader only sees the end of the output once no slave is left open.
+    drop(pair.slave);
+    let mut reader = pair.master.try_clone_reader().expect("a pty reader");
+    let mut writer = pair.master.take_writer().expect("a pty writer");
+
+    let mut shown = Vec::new();
+    let mut answered = false;
+    let mut chunk = [0u8; 1024];
+    // Linux reports the closed terminal as an error rather than an empty read.
+    while let Ok(read) = reader.read(&mut chunk) {
+        if read == 0 {
+            break;
+        }
+        shown.extend_from_slice(&chunk[..read]);
+        if !answered && String::from_utf8_lossy(&shown).contains("Drop the entire database?") {
+            writer.write_all(answer.as_bytes()).expect("answer");
+            writer.flush().expect("send the answer");
+            answered = true;
+        }
+    }
+
+    let status = child.wait().expect("the run should end");
+    let shown = String::from_utf8_lossy(&shown).into_owned();
+    assert!(answered, "the run never asked for confirmation: {shown}");
+    (status.success(), shown)
+}
+
 fn text(output: &Output) -> String {
     format!(
         "{}{}",
@@ -92,11 +148,12 @@ fn migration_up_runs_every_modules_entry_point_and_says_which_one_it_ran() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn drop_and_no_cache_are_passed_through_to_the_script() {
     let (_dir, root, log) = workspace();
 
-    talos(&root, &["migration:up", "--drop", "--no-cache"]);
+    talos_answering(&root, &["migration:up", "--drop", "--no-cache"], "y");
 
     let recorded = calls(&log);
     assert!(recorded.contains("--drop"), "{recorded}");
@@ -140,13 +197,14 @@ fn record_run_order(root: &Path, bin_path: &str, log: &Path) {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn only_the_first_module_is_told_to_drop_the_database() {
     let (_dir, root) = two_module_workspace("bin/migration/up.ts");
 
-    let output = talos(&root, &["migration:up", "--drop"]);
+    let (succeeded, shown) = talos_answering(&root, &["migration:up", "--drop"], "y");
 
-    assert!(output.status.success(), "{}", text(&output));
+    assert!(succeeded, "{shown}");
     let alpha = calls(&root.join("alpha.log"));
     let beta = calls(&root.join("beta.log"));
     assert!(alpha.contains("--drop"), "the first module drops: {alpha}");
@@ -156,13 +214,14 @@ fn only_the_first_module_is_told_to_drop_the_database() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn dropping_clears_the_cache_directory_the_drop_invalidates() {
     let (_dir, root) = two_module_workspace("bin/migration/up.ts");
     let stale = root.join("var/cache/migrations/beta/20260812081730499.json");
     write(&stale, "{}\n");
 
-    talos(&root, &["migration:up", "--drop"]);
+    talos_answering(&root, &["migration:up", "--drop"], "y");
 
     assert!(
         !stale.exists(),
@@ -257,21 +316,72 @@ fn migrating_a_selection_leaves_every_other_module_alone() {
     );
 }
 
+#[cfg(unix)]
 #[test]
-fn dropping_the_database_cannot_be_narrowed_to_a_selection() {
+fn dropping_with_a_selection_drops_everything_and_migrates_only_the_selection() {
     let (_dir, root) = two_module_workspace("bin/migration/up.ts");
+    let stale = root.join("var/cache/migrations/alpha/20260812081730499.json");
+    write(&stale, "{}\n");
 
-    let output = talos(&root, &["migration:up", "--drop", "--modules", "alpha"]);
-
-    assert!(
-        !output.status.success(),
-        "a drop that only re-applies part of the schema is refused: {}",
-        text(&output)
+    let (succeeded, shown) = talos_answering(
+        &root,
+        &["migration:up", "--drop", "--no-cache", "--modules=beta"],
+        "y",
     );
+
+    assert!(succeeded, "{shown}");
+    assert!(
+        shown.contains("only beta will be migrated again"),
+        "the prompt says the selection does not narrow the drop: {shown}"
+    );
+    let beta = calls(&root.join("beta.log"));
+    assert!(beta.contains("--drop"), "the selected module drops: {beta}");
     assert!(
         calls(&root.join("alpha.log")).is_empty(),
-        "nothing is run once the combination is refused"
+        "a module left out of --modules is not migrated"
     );
+    assert!(
+        !stale.exists(),
+        "a module left out lost its tables, so its markers must not survive them"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn declining_the_drop_runs_nothing_and_keeps_the_cache() {
+    // Enter alone takes the default, which has to be the harmless answer.
+    for answer in ["n", "\r"] {
+        let (_dir, root) = two_module_workspace("bin/migration/up.ts");
+        let kept = root.join("var/cache/migrations/alpha/20260812081730499.json");
+        write(&kept, "{}\n");
+
+        let (succeeded, shown) = talos_answering(&root, &["migration:up", "--drop"], answer);
+
+        assert!(!succeeded, "{shown}");
+        assert!(shown.contains("Database not dropped"), "{shown}");
+        assert!(calls(&root.join("alpha.log")).is_empty());
+        assert!(calls(&root.join("beta.log")).is_empty());
+        assert!(
+            kept.exists(),
+            "nothing was dropped, so the cache still holds"
+        );
+    }
+}
+
+#[test]
+fn dropping_without_a_terminal_to_confirm_on_is_refused() {
+    let (_dir, root) = two_module_workspace("bin/migration/up.ts");
+
+    let output = talos(&root, &["migration:up", "--drop"]);
+
+    assert!(!output.status.success(), "{}", text(&output));
+    assert!(
+        text(&output).contains("interactive terminal"),
+        "{}",
+        text(&output)
+    );
+    assert!(calls(&root.join("alpha.log")).is_empty());
+    assert!(calls(&root.join("beta.log")).is_empty());
 }
 
 #[test]

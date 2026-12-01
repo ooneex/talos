@@ -58,6 +58,7 @@ pub fn execute(args: &MigrationDownArgs) -> bool {
             clean: "Every rollback succeeded",
             cache_dir: "var/cache/migrations",
             drop: false,
+            drop_is_global: false,
             env: None,
             version: args.version.clone(),
             modules: wanted_names(args.modules.as_deref(), args.packages.as_deref()),

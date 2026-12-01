@@ -82,6 +82,7 @@ pub fn execute(args: &SeedRunArgs) -> bool {
             clean: "Every seed ran",
             cache_dir: "var/cache/seeds",
             drop: args.drop,
+            drop_is_global: false,
             env: args.env.clone(),
             version: None,
             modules: wanted_names(args.modules.as_deref(), args.packages.as_deref()),

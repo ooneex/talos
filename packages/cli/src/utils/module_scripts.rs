@@ -46,6 +46,10 @@ pub struct ModuleScriptsOptions<'a> {
     /// the flag — `migration:up` drops the schema on it, `seed:run` only
     /// re-runs every seed.
     pub drop: bool,
+    /// Whether `drop` reaches past the selected modules. `migration:up` drops
+    /// the schema every module shares, so every module's cache goes with it;
+    /// `seed:run` only redoes the modules it runs.
+    pub drop_is_global: bool,
     /// Passed to every script as `APP_ENV`.
     pub env: Option<String>,
     /// The one version to act on, for a command that takes one.
@@ -135,12 +139,13 @@ pub fn audit(root: &Path, options: &ModuleScriptsOptions) -> ScriptAudit {
         return ScriptAudit::default();
     }
 
-    // A drop invalidates every cached "already ran" marker, so the caches of
-    // the modules being run go with it — otherwise the modules after the
-    // first would skip the work the run is meant to redo. A module left out
-    // of the selection keeps its cache: nothing dropped its data.
+    // A drop invalidates the cached "already ran" markers of the modules being
+    // run — otherwise the modules after the first would skip the work the run
+    // is meant to redo. A module left out of the selection keeps its cache
+    // unless the drop is global: its data went too, and a marker that outlived
+    // it would make a later run skip rebuilding it.
     if options.drop {
-        if options.modules.is_empty() {
+        if options.modules.is_empty() || options.drop_is_global {
             let _ = std::fs::remove_dir_all(root.join(options.cache_dir));
         } else {
             for target in &targets {
