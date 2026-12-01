@@ -172,7 +172,9 @@ export const up = async (config: MigrationConfigType): Promise<void> => {
 
   // Fast path: when every migration is already recorded as applied and
   // unchanged, there is nothing to run — skip opening a database connection.
-  if (cachedIds.size === migrations.length) {
+  // Never under `--drop`: with no migrations registered the counts match at
+  // zero, and the run would end without dropping anything.
+  if (!options.drop && cachedIds.size === migrations.length) {
     logCachedMigrationsAndExit(migrations);
   }
 
