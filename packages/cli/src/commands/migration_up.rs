@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use crate::utils::wanted_names;
 use crate::utils::{ModuleScriptsOptions, ask_confirm, current_dir, error, run_module_scripts};
+use crate::utils::{excluded_names, wanted_names};
 
 #[derive(Args, Debug)]
 pub struct MigrationUpArgs {
@@ -18,6 +18,11 @@ pub struct MigrationUpArgs {
     /// Alias for --modules (comma-separated).
     #[arg(long)]
     pub packages: Option<String>,
+
+    /// Skip modules whose directory name matches (comma-separated), even
+    /// when --modules/--packages names them.
+    #[arg(long)]
+    pub exclude: Option<String>,
 
     /// Drop the entire database, after confirmation, before migrating. A
     /// selection narrows what is migrated again, never what is dropped.
@@ -43,17 +48,30 @@ pub fn run(args: &MigrationUpArgs) {
     }
 }
 
-/// Ask before dropping the database, spelling out that a selection does not
-/// narrow the drop. Anything but an explicit yes — including having no
-/// terminal to ask on — is a no.
-fn confirm_drop(modules: &[String]) -> bool {
-    let scope = if modules.is_empty() {
-        String::new()
-    } else {
+/// Ask before dropping the database, spelling out that neither a selection
+/// nor an exclusion narrows the drop. Anything but an explicit yes —
+/// including having no terminal to ask on — is a no.
+fn confirm_drop(modules: &[String], exclude: &[String]) -> bool {
+    let migrated: Vec<&str> = modules
+        .iter()
+        .filter(|name| !exclude.contains(name))
+        .map(String::as_str)
+        .collect();
+
+    let scope = if !modules.is_empty() && migrated.is_empty() {
+        " No module will be migrated again.".to_string()
+    } else if !modules.is_empty() {
         format!(
             " Every module loses its tables, but only {} will be migrated again.",
-            modules.join(", ")
+            migrated.join(", ")
         )
+    } else if !exclude.is_empty() {
+        format!(
+            " Every module loses its tables, and {} will not be migrated again.",
+            exclude.join(", ")
+        )
+    } else {
+        String::new()
     };
 
     ask_confirm(
@@ -66,8 +84,9 @@ fn confirm_drop(modules: &[String]) -> bool {
 /// the run succeeded.
 pub fn execute(args: &MigrationUpArgs) -> bool {
     let modules = wanted_names(args.modules.as_deref(), args.packages.as_deref());
+    let exclude = excluded_names(args.exclude.as_deref());
 
-    if args.drop && !confirm_drop(&modules) {
+    if args.drop && !confirm_drop(&modules, &exclude) {
         error(
             "Database not dropped and no migration run — --drop has to be confirmed in an interactive terminal",
         );
@@ -95,6 +114,7 @@ pub fn execute(args: &MigrationUpArgs) -> bool {
             env: None,
             version: None,
             modules,
+            exclude,
             no_cache: args.no_cache,
             reverse: false,
         },

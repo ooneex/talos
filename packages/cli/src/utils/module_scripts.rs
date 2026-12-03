@@ -13,7 +13,7 @@ mod runner;
 mod stream;
 
 pub use report::print_report;
-use runner::{cache_dir, collect_targets, run_targets};
+use runner::{cache_dir, collect_targets, run_targets, unknown_modules};
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -58,6 +58,8 @@ pub struct ModuleScriptsOptions<'a> {
     /// The directory names the run is narrowed to — what `--modules` and
     /// `--packages` selected. Empty runs every module.
     pub modules: Vec<String>,
+    /// The directory names `--exclude` takes out of the run, selected or not.
+    pub exclude: Vec<String>,
     /// Walks the modules from last to first. Rolling back has to mirror
     /// applying: a module whose migrations sit on top of another module's
     /// tables must be undone before the module underneath it.
@@ -145,7 +147,8 @@ pub fn audit(root: &Path, options: &ModuleScriptsOptions) -> ScriptAudit {
     // unless the drop is global: its data went too, and a marker that outlived
     // it would make a later run skip rebuilding it.
     if options.drop {
-        if options.modules.is_empty() || options.drop_is_global {
+        let narrowed = !options.modules.is_empty() || !options.exclude.is_empty();
+        if !narrowed || options.drop_is_global {
             let _ = std::fs::remove_dir_all(root.join(options.cache_dir));
         } else {
             for target in &targets {
@@ -166,21 +169,34 @@ pub fn audit(root: &Path, options: &ModuleScriptsOptions) -> ScriptAudit {
 /// so and counts as a success — there was nothing to run.
 pub fn run_module_scripts(root: &Path, options: ModuleScriptsOptions, logs: bool) -> bool {
     let started = Instant::now();
+
+    // A mistyped exclusion would quietly run the very module it meant to
+    // keep out, so a name that matches no module is said out loud.
+    let unknown = unknown_modules(root, &options.exclude);
+    if !unknown.is_empty() {
+        super::warn(format!(
+            "--exclude names no module: {} — nothing was excluded for it",
+            unknown.join(", ")
+        ));
+    }
+
     let audit = audit(root, &options);
 
     if audit.modules.is_empty() {
-        super::warn(if options.modules.is_empty() {
-            format!(
-                "No module found to run — a module needs a package.json and a {} script",
-                options.bin_path.join("/")
-            )
+        let scope = if options.modules.is_empty() {
+            String::new()
         } else {
-            format!(
-                "No module found to run in {} — a module needs a package.json and a {} script",
-                options.modules.join(", "),
-                options.bin_path.join("/")
-            )
-        });
+            format!(" in {}", options.modules.join(", "))
+        };
+        let excluding = if options.exclude.is_empty() {
+            String::new()
+        } else {
+            format!(" (excluding {})", options.exclude.join(", "))
+        };
+        super::warn(format!(
+            "No module found to run{scope}{excluding} — a module needs a package.json and a {} script",
+            options.bin_path.join("/")
+        ));
         return true;
     }
 

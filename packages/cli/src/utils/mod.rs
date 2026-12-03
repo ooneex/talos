@@ -113,8 +113,8 @@ pub use workspace_footer::{BAR_WIDTH, FooterState, build_footer_lines};
 pub use workspace_group::{INSTALL_COMMAND, build_group, build_install_group};
 pub use workspace_modules::{
     EXCLUDED_DIRS, MAX_SCANNED_FILE_BYTES, MODULE_GROUPS, MODULE_TYPES, TS_EXTENSIONS,
-    WorkspaceModule, collect_files, discover_modules, filter_modules, read_json, read_module_type,
-    relative, wanted_names,
+    WorkspaceModule, collect_files, discover_modules, excluded_names, filter_modules, read_json,
+    read_module_type, relative, wanted_names,
 };
 pub(crate) use workspace_scheduler::{
     SchedulerContext, default_concurrency, print_task_report, run_group,

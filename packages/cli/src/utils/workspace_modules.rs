@@ -160,6 +160,11 @@ pub fn wanted_names(modules: Option<&str>, packages: Option<&str>) -> Vec<String
         .collect()
 }
 
+/// The names passed through `--exclude`.
+pub fn excluded_names(exclude: Option<&str>) -> Vec<String> {
+    split_csv(exclude)
+}
+
 fn split_csv(value: Option<&str>) -> Vec<String> {
     value
         .map(|value| {

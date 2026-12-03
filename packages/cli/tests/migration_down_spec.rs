@@ -15,6 +15,8 @@ fn migration_down_parses_all_flags() {
         "user,billing",
         "--packages",
         "color",
+        "--exclude",
+        "billing",
         "--version",
         "20240101",
         "--logs",
@@ -25,6 +27,7 @@ fn migration_down_parses_all_flags() {
 
     assert_eq!(cli.args.modules.as_deref(), Some("user,billing"));
     assert_eq!(cli.args.packages.as_deref(), Some("color"));
+    assert_eq!(cli.args.exclude.as_deref(), Some("billing"));
     assert_eq!(cli.args.version.as_deref(), Some("20240101"));
     assert!(cli.args.logs);
     assert_eq!(cli.args.cwd.as_deref(), Some("./here"));
@@ -36,6 +39,7 @@ fn migration_down_defaults_are_empty() {
 
     assert!(cli.args.modules.is_none());
     assert!(cli.args.packages.is_none());
+    assert!(cli.args.exclude.is_none());
     assert!(cli.args.version.is_none());
     assert!(!cli.args.logs);
     assert!(cli.args.cwd.is_none());

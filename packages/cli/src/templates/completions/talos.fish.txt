@@ -312,12 +312,14 @@ for cmd in oo talos
 
     complete -c $cmd -n '__fish_seen_subcommand_from migration:up' -l modules -x -a '(__talos_modules)' -d 'Module name(s), comma-separated'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:up' -l packages -x -a '(__talos_modules)' -d 'Alias for --modules, comma-separated'
+    complete -c $cmd -n '__fish_seen_subcommand_from migration:up' -l exclude -x -a '(__talos_modules)' -d 'Module name(s) to skip, comma-separated'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:up' -l drop -d 'Drop the entire database before running (asks for confirmation)'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:up' -l logs -d 'Print the output of every module that fails'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:up' -l no-cache -d 'Skip the per-migration run cache'
 
     complete -c $cmd -n '__fish_seen_subcommand_from seed:run' -l modules -x -a '(__talos_modules)' -d 'Module name(s), comma-separated'
     complete -c $cmd -n '__fish_seen_subcommand_from seed:run' -l packages -x -a '(__talos_modules)' -d 'Alias for --modules, comma-separated'
+    complete -c $cmd -n '__fish_seen_subcommand_from seed:run' -l exclude -x -a '(__talos_modules)' -d 'Module name(s) to skip, comma-separated'
     complete -c $cmd -n '__fish_seen_subcommand_from seed:run' -l drop -d 'Re-run every seed from scratch, ignoring the cache'
     complete -c $cmd -n '__fish_seen_subcommand_from seed:run' -l env -x -a 'local development staging testing test qa uat integration preview demo sandbox beta canary hotfix production' -d 'APP_ENV the seeds run under'
     complete -c $cmd -n '__fish_seen_subcommand_from seed:run' -l logs -d 'Print the output of every module that fails'
@@ -325,6 +327,7 @@ for cmd in oo talos
 
     complete -c $cmd -n '__fish_seen_subcommand_from migration:down' -l modules -x -a '(__talos_modules)' -d 'Module name(s), comma-separated'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:down' -l packages -x -a '(__talos_modules)' -d 'Alias for --modules, comma-separated'
+    complete -c $cmd -n '__fish_seen_subcommand_from migration:down' -l exclude -x -a '(__talos_modules)' -d 'Module name(s) to skip, comma-separated'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:down' -l logs -d 'Print the output of every module that fails'
     complete -c $cmd -n '__fish_seen_subcommand_from migration:down' -l version -x -d 'Version of the migration to roll back'
 

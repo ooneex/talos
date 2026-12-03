@@ -408,6 +408,7 @@ _talos() {
           _arguments -s \
             '--modules=-[Module name(s), comma-separated (default: all)]::modules:_talos_modules' \
             '--packages=-[Alias for --modules, comma-separated]::packages:_talos_modules' \
+            '--exclude=-[Module name(s) to skip, comma-separated]::exclude:_talos_modules' \
             '--drop[Drop the entire database before running (asks for confirmation)]' \
             '--logs[Print the output of every module that fails]' \
             '--no-cache[Skip the per-migration run cache]'
@@ -416,6 +417,7 @@ _talos() {
           _arguments -s \
             '--modules=-[Module name(s), comma-separated (default: all)]::modules:_talos_modules' \
             '--packages=-[Alias for --modules, comma-separated]::packages:_talos_modules' \
+            '--exclude=-[Module name(s) to skip, comma-separated]::exclude:_talos_modules' \
             '--drop[Re-run every seed from scratch, ignoring the cache]' \
             '--env=[APP_ENV the seeds run under]:env:(local development staging testing test qa uat integration preview demo sandbox beta canary hotfix production)' \
             '--logs[Print the output of every module that fails]' \
@@ -425,6 +427,7 @@ _talos() {
           _arguments -s \
             '--modules=-[Module name(s), comma-separated (default: all)]::modules:_talos_modules' \
             '--packages=-[Alias for --modules, comma-separated]::packages:_talos_modules' \
+            '--exclude=-[Module name(s) to skip, comma-separated]::exclude:_talos_modules' \
             '--logs[Print the output of every module that fails]' \
             '--version=[Version of the migration to roll back]:version'
           ;;

@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use crate::utils::wanted_names;
 use crate::utils::{ModuleScriptsOptions, current_dir, info, run_module_scripts};
+use crate::utils::{excluded_names, wanted_names};
 
 #[derive(Args, Debug)]
 pub struct SeedRunArgs {
@@ -21,6 +21,11 @@ pub struct SeedRunArgs {
     /// Alias for --modules (comma-separated).
     #[arg(long)]
     pub packages: Option<String>,
+
+    /// Skip modules whose directory name matches (comma-separated), even
+    /// when --modules/--packages names them.
+    #[arg(long)]
+    pub exclude: Option<String>,
 
     /// Re-run every seed from scratch, ignoring the cache.
     #[arg(long, default_value_t = false)]
@@ -86,6 +91,7 @@ pub fn execute(args: &SeedRunArgs) -> bool {
             env: args.env.clone(),
             version: None,
             modules: wanted_names(args.modules.as_deref(), args.packages.as_deref()),
+            exclude: excluded_names(args.exclude.as_deref()),
             no_cache: args.no_cache,
             reverse: false,
         },

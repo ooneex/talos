@@ -385,6 +385,129 @@ fn dropping_without_a_terminal_to_confirm_on_is_refused() {
 }
 
 #[test]
+fn an_excluded_module_is_left_alone_by_every_command() {
+    for bin_path in [
+        "bin/migration/up.ts",
+        "bin/migration/down.ts",
+        "bin/seed/run.ts",
+    ] {
+        let (_dir, root) = two_module_workspace(bin_path);
+        let command = match bin_path {
+            "bin/migration/up.ts" => "migration:up",
+            "bin/migration/down.ts" => "migration:down",
+            _ => "seed:run",
+        };
+
+        let output = talos(&root, &[command, "--exclude=alpha"]);
+
+        assert!(output.status.success(), "{command}: {}", text(&output));
+        assert!(
+            calls(&root.join("alpha.log")).is_empty(),
+            "{command} skips the excluded module"
+        );
+        assert!(
+            !calls(&root.join("beta.log")).is_empty(),
+            "{command} still runs every other module"
+        );
+    }
+}
+
+#[test]
+fn exclude_wins_over_a_selection_naming_the_same_module() {
+    let (_dir, root) = two_module_workspace("bin/migration/up.ts");
+
+    let output = talos(
+        &root,
+        &["migration:up", "--modules=alpha,beta", "--exclude=beta"],
+    );
+
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(!calls(&root.join("alpha.log")).is_empty());
+    assert!(
+        calls(&root.join("beta.log")).is_empty(),
+        "an excluded module stays out even when --modules names it"
+    );
+}
+
+#[test]
+fn excluding_every_selected_module_says_nothing_ran() {
+    let (_dir, root) = two_module_workspace("bin/migration/up.ts");
+
+    let output = talos(
+        &root,
+        &["migration:up", "--modules=alpha", "--exclude=alpha"],
+    );
+
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(
+        text(&output).contains("excluding alpha"),
+        "the exclusion is named back: {}",
+        text(&output)
+    );
+    assert!(calls(&root.join("alpha.log")).is_empty());
+}
+
+#[test]
+fn excluding_a_module_that_does_not_exist_is_warned_about() {
+    let (_dir, root) = two_module_workspace("bin/seed/run.ts");
+
+    let output = talos(&root, &["seed:run", "--exclude=alpah"]);
+
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(
+        text(&output).contains("--exclude names no module: alpah"),
+        "a typo would otherwise run the module it meant to skip: {}",
+        text(&output)
+    );
+    assert!(!calls(&root.join("alpha.log")).is_empty());
+}
+
+#[test]
+fn dropping_seeds_keeps_the_cache_of_an_excluded_module() {
+    let (_dir, root) = two_module_workspace("bin/seed/run.ts");
+    let kept = root.join("var/cache/seeds/alpha/users.json");
+    let dropped = root.join("var/cache/seeds/beta/users.json");
+    write(&kept, "{}\n");
+    write(&dropped, "{}\n");
+
+    let output = talos(&root, &["seed:run", "--drop", "--exclude=alpha"]);
+
+    assert!(output.status.success(), "{}", text(&output));
+    assert!(
+        !dropped.exists(),
+        "the seeded module's markers go with the drop"
+    );
+    assert!(kept.exists(), "nothing re-seeded the excluded module");
+    assert!(calls(&root.join("beta.log")).contains("--drop"));
+}
+
+#[cfg(unix)]
+#[test]
+fn dropping_with_an_exclusion_drops_everything_and_names_what_is_skipped() {
+    let (_dir, root) = two_module_workspace("bin/migration/up.ts");
+    let stale = root.join("var/cache/migrations/alpha/20260812081730499.json");
+    write(&stale, "{}\n");
+
+    let (succeeded, shown) =
+        talos_answering(&root, &["migration:up", "--drop", "--exclude=alpha"], "y");
+
+    assert!(succeeded, "{shown}");
+    assert!(
+        shown.contains("alpha will not be migrated again"),
+        "the prompt says the exclusion does not narrow the drop: {shown}"
+    );
+    assert!(calls(&root.join("alpha.log")).is_empty());
+    assert!(
+        calls(&root.join("beta.log")).contains("--drop"),
+        "the first module that runs is the one that drops"
+    );
+    assert!(
+        !stale.exists(),
+        "the excluded module lost its tables, so its markers must not survive them"
+    );
+}
+
+#[test]
 fn rolling_back_a_selection_leaves_every_other_module_alone() {
     let (_dir, root) = two_module_workspace("bin/migration/down.ts");
 

@@ -26,7 +26,8 @@ pub(super) struct Target {
 
 /// Every module under `modules/` that declares a `package.json` and carries
 /// the script, in the order the run should walk them — narrowed to
-/// `options.modules` when the selection is not empty.
+/// `options.modules` when the selection is not empty, and never one
+/// `options.exclude` names.
 pub(super) fn collect_targets(root: &Path, options: &ModuleScriptsOptions) -> Vec<Target> {
     let modules_dir = root.join("modules");
     let Ok(entries) = std::fs::read_dir(&modules_dir) else {
@@ -46,7 +47,18 @@ pub(super) fn collect_targets(root: &Path, options: &ModuleScriptsOptions) -> Ve
     names
         .into_iter()
         .filter(|name| options.modules.is_empty() || options.modules.contains(name))
+        .filter(|name| !options.exclude.contains(name))
         .filter_map(|name| target(&modules_dir, name, options.bin_path))
+        .collect()
+}
+
+/// The names among `names` that no directory under `modules/` carries.
+pub(super) fn unknown_modules(root: &Path, names: &[String]) -> Vec<String> {
+    let modules_dir = root.join("modules");
+    names
+        .iter()
+        .filter(|name| !modules_dir.join(name.as_str()).is_dir())
+        .cloned()
         .collect()
 }
 

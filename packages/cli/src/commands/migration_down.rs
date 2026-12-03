@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use clap::Args;
 
-use crate::utils::wanted_names;
 use crate::utils::{ModuleScriptsOptions, current_dir, run_module_scripts};
+use crate::utils::{excluded_names, wanted_names};
 
 #[derive(Args, Debug)]
 pub struct MigrationDownArgs {
@@ -18,6 +18,11 @@ pub struct MigrationDownArgs {
     /// Alias for --modules (comma-separated).
     #[arg(long)]
     pub packages: Option<String>,
+
+    /// Skip modules whose directory name matches (comma-separated), even
+    /// when --modules/--packages names them.
+    #[arg(long)]
+    pub exclude: Option<String>,
 
     /// The migration version to roll back (defaults to the latest one).
     #[arg(long)]
@@ -62,6 +67,7 @@ pub fn execute(args: &MigrationDownArgs) -> bool {
             env: None,
             version: args.version.clone(),
             modules: wanted_names(args.modules.as_deref(), args.packages.as_deref()),
+            exclude: excluded_names(args.exclude.as_deref()),
             no_cache: false,
             // A module whose migrations sit on top of another module's tables
             // must be undone before the module underneath it.
