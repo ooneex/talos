@@ -402,7 +402,8 @@ _talos() {
             '--packages=-[Package name(s), comma-separated (default: all)]::packages:_talos_publish_packages' \
             '--modules=-[Module name(s), comma-separated (default: all)]::modules:_talos_publish_modules' \
             '--bump[Force a patch bump (default: every package and module)]' \
-            '--publish[Publish released packages to npm]'
+            '--publish[Publish released packages to npm]' \
+            '--force[Install anyway even when the audit finds vulnerable dependencies]'
           ;;
         migration:up)
           _arguments -s \

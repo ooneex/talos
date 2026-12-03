@@ -63,6 +63,10 @@ pub struct ReleaseCreateArgs {
     #[arg(long, default_value_t = false)]
     pub publish: bool,
 
+    /// Install anyway even when the audit finds vulnerable dependencies.
+    #[arg(long, default_value_t = false)]
+    pub force: bool,
+
     #[arg(long)]
     pub cwd: Option<String>,
 }
@@ -297,7 +301,7 @@ pub fn run(args: &ReleaseCreateArgs) {
     // has dependencies, then lint and test through check with that install
     // already done. Every step bypasses its cache so a prior run cannot skip it.
     install::run(&InstallArgs {
-        force: false,
+        force: args.force,
         audit_level: None,
         skip_audit: false,
         no_cache: true,
