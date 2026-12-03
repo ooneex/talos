@@ -934,6 +934,19 @@
 
 ## [Unreleased]
 
+## [0.19.0](https://github.com/ooneex/talos/releases/tag/@talos/cli@0.19.0) - 2026-12-03
+
+### Added
+
+- Add --force to release:create| — Franck ([e52ab2b7](https://github.com/ooneex/talos/commit/e52ab2b7))
+- Add --exclude to migration and seed commands| — Franck ([813d6c41](https://github.com/ooneex/talos/commit/813d6c41))
+- Confirm migration drops and migrate the selection after a drop| — Franck ([b0222d94](https://github.com/ooneex/talos/commit/b0222d94))
+
+### Changed
+
+- Update Cargo.lock| — Franck ([b1c403ed](https://github.com/ooneex/talos/commit/b1c403ed))
+
+
 ## [0.18.0](https://github.com/ooneex/talos/releases/tag/@talos/cli@0.18.0) - 2026-11-24
 
 ### Added
