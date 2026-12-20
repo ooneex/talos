@@ -128,7 +128,7 @@
     },
     "packages/cli": {
       "name": "@talos/cli",
-      "version": "0.19.0",
+      "version": "0.19.1",
     },
     "packages/color": {
       "name": "@talosjs/color",
