@@ -934,6 +934,13 @@
 
 ## [Unreleased]
 
+## [0.19.1](https://github.com/ooneex/talos/releases/tag/@talos/cli@0.19.1) - 2026-12-20
+
+### Changed
+
+- Update Cargo.lock| — Franck ([0043b0f1](https://github.com/ooneex/talos/commit/0043b0f1))
+
+
 ## [0.19.0](https://github.com/ooneex/talos/releases/tag/@talos/cli@0.19.0) - 2026-12-03
 
 ### Added
