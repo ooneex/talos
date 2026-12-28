@@ -1,6 +1,6 @@
 {
   "name": "talos",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "description": "The bronze automaton guardian of Crete — automation & protection",
   "dependencies": {
     "@upstash/redis": "^1.39.0",
